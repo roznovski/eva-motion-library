@@ -425,7 +425,9 @@
     border: none; background: transparent; cursor: pointer; padding: 0;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   }
-  .bell-btn svg { transition: transform var(--motion-duration-quick) var(--motion-easing-spring); }
+  /* overflow:visible — інакше <svg> обрізає дзвіночок по межах viewBox
+     власним UA-стилем, коли .bell-shape гойдається за 0..20 координати */
+  .bell-btn svg { overflow: visible; transition: transform var(--motion-duration-quick) var(--motion-easing-spring); }
   /* Бейдж ховається через scale(0) від власного центру — та сама техніка "поп-ін",
      що й clip-circle заповнення серця, лише без clip-path (бейдж — просто коло).
      За замовчуванням активний стан виставлено одразу (.is-active), без анімації
