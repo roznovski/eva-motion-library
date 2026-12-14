@@ -670,7 +670,20 @@ btn.addEventListener('mouseleave', () =&gt; {
 });
 
 btn.addEventListener('click', () =&gt; {
-  if (active) { /* зняти лайк — миттєво, без запиту */ return; }
+  if (active) {
+    // зворотна дія: той самий стан завантаження, що й при додаванні
+    svg.style.transform = 'scale(0.9)';
+    clipCircle.setAttribute('r', '0');         // заливка знімається одразу (optimistic)
+    wrap.classList.add('loading');             // сірий контур малюється/стирається по колу
+
+    api.removeFromWishlist(productId).then(() =&gt; {
+      wrap.classList.remove('loading');
+      active = false;
+      outline.setAttribute('stroke', '#BFBFBF');
+      svg.style.transform = 'scale(1)';
+    });
+    return;                                     // без мережі / швидко — просто зняти миттєво
+  }
 
   svg.style.transform = 'scale(0.9)';        // press-фідбек, &lt;100ms
   wrap.classList.add('loading');
@@ -989,7 +1002,19 @@ function wireCheckboxRow(row) {
 
   btn.addEventListener('click', () =&gt; {
     if (pending) return;
-    if (active) { active = false; clipCircle.setAttribute('r', '0'); return; }  // зняти — миттєво
+    if (active) {
+      // зворотна дія: при повільному інтернеті теж показуємо завантаження
+      clipCircle.setAttribute('r', '0');               // галочка знімається одразу (optimistic)
+      outline.setAttribute('stroke', '#BFBFBF');
+      pending = true;
+      wrap.classList.add('loading');
+      api.cancelSelection(itemId).then(() =&gt; {
+        pending = false;
+        active = false;
+        wrap.classList.remove('loading');
+      });
+      return;
+    }
 
     pending = true;
     svg.style.transform = 'scale(0.95)';              // press-фідбек, &lt;100ms
@@ -3742,14 +3767,34 @@ fun RoundNavButton(direction: Int, onClick: () -&gt; Unit) { // direction: -1 п
       if (pending) return;
 
       if (active) {
-        active = false;
-        btn.setAttribute('aria-pressed', 'false');
+        function revert() {
+          pending = false;
+          active = false;
+          wrap.classList.remove('loading');
+          btn.setAttribute('aria-pressed', 'false');
+          outline.setAttribute('stroke', '#BFBFBF');
+          clipCircle.style.transition = 'r .3s ease-in';
+          clipCircle.setAttribute('r', '0');
+          svg.style.transform = 'scale(0.85)';
+          setTimeout(() => (svg.style.transform = 'scale(1)'), 150);
+          status.textContent = '';
+        }
+        if (!slowToggle.checked) { revert(); return; }  // швидкий інтернет — миттєво
+        // повільний інтернет: зворотна дія теж проходить через стан завантаження
+        pending = true;
+        svg.style.transform = 'scale(0.9)';
         outline.setAttribute('stroke', '#BFBFBF');
         clipCircle.style.transition = 'r .3s ease-in';
         clipCircle.setAttribute('r', '0');
-        svg.style.transform = 'scale(0.85)';
-        setTimeout(() => (svg.style.transform = 'scale(1)'), 150);
-        status.textContent = '';
+        wrap.classList.add('loading');
+        status.textContent = 'Видаляємо з обраного…';
+        fakeRequest().then(() => waitForCycle(trace)).then(() => {
+          pending = false; active = false;
+          wrap.classList.remove('loading');
+          btn.setAttribute('aria-pressed', 'false');
+          svg.style.transform = 'scale(1)';
+          status.textContent = '';
+        });
         return;
       }
 
@@ -3910,11 +3955,29 @@ fun RoundNavButton(direction: Int, onClick: () -&gt; Unit) { // direction: -1 п
         if (pending) return;
 
         if (active) {
-          active = false;
-          btn.setAttribute('aria-pressed', 'false');
+          function revert() {
+            pending = false;
+            active = false;
+            wrap.classList.remove('loading');
+            btn.setAttribute('aria-pressed', 'false');
+            outline.setAttribute('stroke', '#BFBFBF');
+            clipCircle.style.transition = 'r .15s ease-in';
+            clipCircle.setAttribute('r', '0');
+            status.textContent = '';
+          }
+          if (!slowToggle.checked) { revert(); return; }  // швидкий інтернет — миттєво
+          // повільний інтернет: зняття галочки теж показує завантаження
+          pending = true;
+          svg.style.transform = 'scale(0.95)';
           outline.setAttribute('stroke', '#BFBFBF');
           clipCircle.style.transition = 'r .15s ease-in';
           clipCircle.setAttribute('r', '0');
+          wrap.classList.add('loading');
+          status.textContent = 'Підтверджуємо…';
+          fakeRequest().then(() => waitForCycle(trace)).then(() => {
+            revert();
+            svg.style.transform = 'scale(1)';
+          });
           return;
         }
 
